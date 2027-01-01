@@ -1,410 +1,812 @@
+```html
 <!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
-<title>UstaVitrin 3D — Mobilya & Mutfak Vitrin</title>
+<title>UstaVitrin 3D Pro — Mutfak & Mobilya Sunum</title>
+<script src="https://cdn.tailwindcss.com"></script>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-  body { background: #0f172a; color: #f8fafc; overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
-  .topbar { background: #1e293b; border-bottom: 1px solid #334155; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; z-index: 10; }
-  .topbar h1 { font-size: 1rem; color: #f59e0b; white-space: nowrap; }
-  .topbar-btns { display: flex; gap: 6px; }
-  .main { flex: 1; position: relative; display: flex; flex-direction: column; }
-  #viewport { flex: 1; width: 100%; height: 100%; display: block; touch-action: none; }
-  .panel { background: #1e293b; border-top: 1px solid #334155; padding: 10px 12px; max-height: 48vh; overflow-y: auto; z-index: 10; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px; margin-bottom: 8px; }
-  label { font-size: 0.72rem; color: #cbd5e1; display: block; margin-bottom: 3px; }
-  input, select { width: 100%; padding: 7px 8px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 0.82rem; }
-  button { padding: 8px 10px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.8rem; }
-  .btn-primary { background: #f59e0b; color: #0f172a; }
-  .btn-sec { background: #334155; color: #f8fafc; }
-  .btn-del { background: #ef4444; color: #fff; padding: 4px 7px; font-size: 0.72rem; }
-  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .chip { background: #0f172a; border: 1px solid #475569; border-radius: 6px; padding: 5px 8px; font-size: 0.76rem; display: flex; align-items: center; gap: 6px; }
-  .chip button { padding: 2px 6px; font-size: 0.7rem; }
-  .badge { font-size: 0.75rem; color: #94a3b8; }
-  .hidden { display: none !important; }
-  .cam-hint { position: absolute; top: 10px; left: 10px; background: rgba(15,23,42,0.75); padding: 5px 9px; border-radius: 6px; font-size: 0.72rem; color: #cbd5e1; pointer-events: none; }
+  /* Temel tipografi ve tam ekran 3D düzen */
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+  * { box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: #0f172a; color: #f8fafc; }
+  #viewport { width: 100%; height: 100%; touch-action: none; }
+  .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: #475569; border-radius: 9999px; }
 </style>
 </head>
-<body>
+<body class="flex flex-col h-screen overflow-hidden bg-slate-950 text-slate-100">
 
-<div class="topbar">
-  <h1>UstaVitrin 3D</h1>
-  <div class="badge" id="totalBadge">Toplam: 0 mm</div>
-  <div class="topbar-btns">
-    <button class="btn-sec" onclick="resetCam()">Açı</button>
-    <button class="btn-primary" onclick="togglePanel()" id="panelBtn">Müşteri Modu</button>
+  <!-- Üst Kontrol Çubuğu -->
+  <header class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-900 border-b border-slate-800 z-20">
+    <div class="flex items-center gap-2">
+      <span class="font-bold text-amber-400 text-sm sm:text-base tracking-tight">UstaVitrin 3D Pro</span>
+      <span id="summaryBadge" class="text-[11px] sm:text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">0 modül</span>
+    </div>
+
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <button onclick="setCamPreset('genel')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">Genel</button>
+      <button onclick="setCamPreset('cephe')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">Cephe</button>
+      <button onclick="setCamPreset('ust')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">Üst</button>
+      <button onclick="exportPNG()" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">PNG</button>
+      <button id="customerModeBtn" onclick="toggleCustomerMode()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950">Müşteri Modu</button>
+    </div>
+  </header>
+
+  <!-- Ana Sahne + Alt/Yan Düzenleme Paneli -->
+  <div class="flex-1 flex flex-col lg:flex-row min-h-0 relative">
+    <!-- 3D Sahne -->
+    <div class="relative flex-1 min-h-[260px] bg-slate-950">
+      <div id="viewport" class="w-full h-full"></div>
+      <div class="pointer-events-none absolute top-2.5 left-2.5 text-[11px] bg-slate-900/80 backdrop-blur px-2.5 py-1 rounded-lg border border-slate-700/70 text-slate-300">
+        Tek parmak/sol tuş: Döndür • İki parmak/sağ tuş: Kaydır • Tekerlek: Yakınlaş
+      </div>
+      <div id="toastMsg" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-lg bg-slate-900/95 border border-amber-500/60 text-amber-300 text-xs shadow-lg z-30"></div>
+    </div>
+
+    <!-- Kontrol Paneli -->
+    <aside id="controlPanel" class="w-full lg:w-[410px] max-h-[52vh] lg:max-h-full overflow-y-auto scroll-thin bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 p-3 space-y-3 z-20">
+      <!-- Hazır Şablonlar -->
+      <div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Hazır Şablonlar</div>
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="loadPreset('l_mutfak')" class="px-2.5 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">L Mutfak (Fırın Kilerde)</button>
+          <button onclick="loadPreset('duz_mutfak')" class="px-2.5 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">Düz Mutfak</button>
+          <button onclick="loadPreset('gardrop')" class="px-2.5 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">Gardırop</button>
+          <button onclick="loadPreset('yatak')" class="px-2.5 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">Yatak Odası</button>
+          <button onclick="loadPreset('antre')" class="px-2.5 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">Antre</button>
+        </div>
+      </div>
+
+      <!-- Genel Malzeme & Renk Ayarları -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 bg-slate-950/60 p-2.5 rounded-xl border border-slate-800">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Kapak Rengi</label>
+          <select id="doorColor" onchange="onStyleChange()" class="w-full px-2 py-1.5 text-xs rounded-lg bg-slate-900 border border-slate-700">
+            <option value="#f1f5f9">Mat Beyaz</option>
+            <option value="#cbd5e1">Açık Gri</option>
+            <option value="#334155">Antrasit</option>
+            <option value="#b45309">Meşe Ahşap</option>
+            <option value="#78350f">Ceviz</option>
+            <option value="#1e3a8a">Lacivert</option>
+            <option value="#14532d">Adaçayı</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Tezgah</label>
+          <select id="counterColor" onchange="onStyleChange()" class="w-full px-2 py-1.5 text-xs rounded-lg bg-slate-900 border border-slate-700">
+            <option value="#f8fafc">Beyaz Mermer</option>
+            <option value="#1e293b">Siyah Granit</option>
+            <option value="#92400e">Masif Ceviz</option>
+            <option value="#64748b">Çimstone Gri</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Kulp / Batarya</label>
+          <select id="handleColor" onchange="onStyleChange()" class="w-full px-2 py-1.5 text-xs rounded-lg bg-slate-900 border border-slate-700">
+            <option value="#0f172a">Siyah Mat</option>
+            <option value="#cbd5e1">Krom / İnoks</option>
+            <option value="#eab308">Gold / Pirinç</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Evye Bataryası</label>
+          <select id="faucetType" onchange="onStyleChange()" class="w-full px-2 py-1.5 text-xs rounded-lg bg-slate-900 border border-slate-700">
+            <option value="kuğu">Klasik Kuğu</option>
+            <option value="spiral">Spiral / Pro</option>
+            <option value="duvar">Ankastre Duvar</option>
+            <option value="siyah">Siyah Mat</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Yeni Modül Ekleme -->
+      <div class="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-amber-400">Modül Ekle</span>
+          <button onclick="autoAlign()" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">Sıraya Diz</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Modül Tipi</label>
+            <select id="modType" onchange="applyTypeDefaults()" class="w-full px-2 py-1.5 text-xs rounded-lg bg-slate-900 border border-slate-700">
+              <optgroup label="Mutfak">
+                <option value="kiler">Kiler (4 Kapak + Raf)</option>
+                <option value="kiler_firin">Kiler + Fırın Nişi</option>
+                <option value="l_alt">L Köşe Alt Dolap</option>
+                <option value="l_ust">L Köşe Üst Dolap</option>
+                <option value="evye">Evye Altı Dolap</option>
+                <option value="firin">Fırın + Ocak + Davlumbaz</option>
+                <option value="cekmece">3'lü Çekmece</option>
+                <option value="kapak">Kapaklı Alt Dolap</option>
+                <option value="bosluk">Boşluk / Makine Nişi</option>
+                <option value="ust_dolap">Bağımsız Üst Dolap</option>
+              </optgroup>
+              <optgroup label="Mobilya">
+                <option value="gardrop">Gardırop (2/3/4 Kapak)</option>
+                <option value="komodin">Komodin</option>
+                <option value="ayakkabilik">Ayakkabılık</option>
+                <option value="makyaj">Makyaj Masası + Ayna</option>
+                <option value="tv">TV Ünitesi</option>
+              </optgroup>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Ön / Kapak Tipi</label>
+            <select id="modFinish" class="w-full px-2 py-1.5 text-xs rounded-lg bg-slate-900 border border-slate-700">
+              <option value="duz">Düz Kapak</option>
+              <option value="cam">Cam Kapaklı</option>
+              <option value="acik">Kapaksız / Açık Raf</option>
+              <option value="ayna">Aynalı</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1.5">
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-0.5">Gen (mm)</label>
+            <input id="modW" type="number" value="600" step="50" min="250" max="2600" class="w-full px-1.5 py-1 text-xs rounded bg-slate-900 border border-slate-700">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-0.5">Yük (mm)</label>
+            <input id="modH" type="number" value="850" step="50" min="250" max="2600" class="w-full px-1.5 py-1 text-xs rounded bg-slate-900 border border-slate-700">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-0.5">Der (mm)</label>
+            <input id="modD" type="number" value="600" step="50" min="250" max="800" class="w-full px-1.5 py-1 text-xs rounded bg-slate-900 border border-slate-700">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-0.5">Y Kot (mm)</label>
+            <input id="modY" type="number" value="0" step="50" min="0" max="2200" class="w-full px-1.5 py-1 text-xs rounded bg-slate-900 border border-slate-700">
+          </div>
+        </div>
+
+        <div id="lExtraRow" class="hidden grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-0.5">L Kol 2 Uzunluk (mm)</label>
+            <input id="modW2" type="number" value="1200" step="50" min="400" max="3000" class="w-full px-2 py-1 text-xs rounded bg-slate-900 border border-slate-700">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-0.5">Kapak / Bölme Adedi</label>
+            <input id="modDoors" type="number" value="3" min="1" max="6" class="w-full px-2 py-1 text-xs rounded bg-slate-900 border border-slate-700">
+          </div>
+        </div>
+
+        <button onclick="addModule()" class="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs">+ Sahneye Modül Ekle</button>
+      </div>
+
+      <!-- Modül Listesi -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Yerleşim Modülleri</span>
+          <div class="flex gap-1">
+            <button onclick="exportJSON()" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">JSON Kaydet</button>
+            <label class="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">
+              Yükle <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
+            </label>
+            <button onclick="clearModules()" class="text-[11px] px-2 py-0.5 rounded bg-rose-900/70 hover:bg-rose-800 text-rose-100">Temizle</button>
+          </div>
+        </div>
+        <div id="moduleList" class="space-y-1.5"></div>
+      </div>
+    </aside>
   </div>
-</div>
 
-<div class="main">
-  <div id="viewport"></div>
-  <div class="cam-hint">Çevir • Yakınlaş • Müşteri Modu ile sade ekran</div>
+  <!-- Three.js r128 + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
-  <div class="panel" id="controlPanel">
-    <div class="presets">
-      <button class="btn-sec" onclick="loadPreset('mutfak')">Mutfak</button>
-      <button class="btn-sec" onclick="loadPreset('komodin')">Komodin</button>
-      <button class="btn-sec" onclick="loadPreset('ayakkabilik')">Ayakkabılık</button>
-      <button class="btn-sec" onclick="loadPreset('makyaj')">Makyaj Masası</button>
-      <button class="btn-sec" onclick="loadPreset('tv')">TV Ünitesi</button>
-    </div>
+  <script>
+    const STORAGE_KEY = 'ustavitrin_3d_pro_v1';
 
-    <div class="grid">
-      <div>
-        <label>Modül</label>
-        <select id="modType" onchange="syncDefaults()">
-          <optgroup label="Mutfak">
-            <option value="kiler">Kiler Dolabı</option>
-            <option value="evye">Evye + Musluk</option>
-            <option value="firin">Fırın + Ocak + Davlumbaz</option>
-            <option value="cekmece">3'lü Çekmece</option>
-            <option value="kapak">Alt Dolap Kapaklı</option>
-          </optgroup>
-          <optgroup label="Diğer Mobilya">
-            <option value="komodin">Komodin (2 Çekmece)</option>
-            <option value="ayakkabilik">Ayakkabılık (Kapaklı/Raflı)</option>
-            <option value="makyaj">Makyaj Masası + Ayna</option>
-            <option value="tv">TV Alt Modül</option>
-            <option value="ust_dolap">Bağımsız Üst Dolap</option>
-          </optgroup>
-        </select>
-      </div>
-      <div>
-        <label>Üst/Ön Tip</label>
-        <select id="finishType">
-          <option value="duz">Düz Kapak</option>
-          <option value="cam">Cam Kapaklı</option>
-          <option value="acik">Açık Raf</option>
-          <option value="ayna">Aynalı</option>
-          <option value="yok">Yok</option>
-        </select>
-      </div>
-      <div>
-        <label>Genişlik (mm)</label>
-        <input type="number" id="modW" value="600" step="50" min="250" max="2400">
-      </div>
-      <div>
-        <label>Yükseklik (mm)</label>
-        <input type="number" id="modH" value="850" step="50" min="250" max="2400">
-      </div>
-      <div>
-        <label>Derinlik (mm)</label>
-        <input type="number" id="modD" value="600" step="50" min="200" max="800">
-      </div>
-      <div>
-        <label>Zemin Kotu (mm)</label>
-        <input type="number" id="modY" value="0" step="50" min="0" max="2000">
-      </div>
-      <div style="display:flex;align-items:flex-end;">
-        <button class="btn-primary" style="width:100%;" onclick="addMod()">+ Ekle</button>
-      </div>
-    </div>
+    const TYPE_LABELS = {
+      kiler: 'Kiler (4 Kapak+Raf)',
+      kiler_firin: 'Kiler + Fırın',
+      l_alt: 'L Köşe Alt',
+      l_ust: 'L Köşe Üst',
+      evye: 'Evye Altı',
+      firin: 'Fırın+Ocak',
+      cekmece: '3\'lü Çekmece',
+      kapak: 'Kapaklı Alt',
+      bosluk: 'Boşluk/Niş',
+      ust_dolap: 'Üst Dolap',
+      gardrop: 'Gardırop',
+      komodin: 'Komodin',
+      ayakkabilik: 'Ayakkabılık',
+      makyaj: 'Makyaj Masası',
+      tv: 'TV Ünitesi'
+    };
 
-    <div class="grid">
-      <div>
-        <label>Kapak Rengi</label>
-        <select id="doorColor" onchange="buildScene()">
-          <option value="#e2e8f0">Mat Beyaz</option>
-          <option value="#94a3b8">Açık Gri</option>
-          <option value="#334155">Antrasit</option>
-          <option value="#b45309">Meşe Ahşap</option>
-          <option value="#78350f">Ceviz</option>
-          <option value="#1e3a8a">Lacivert</option>
-          <option value="#14532d">Adaçayı Yeşili</option>
-        </select>
-      </div>
-      <div>
-        <label>Tezgah / Tabla</label>
-        <select id="counterColor" onchange="buildScene()">
-          <option value="#f8fafc">Beyaz Mermer</option>
-          <option value="#1e293b">Siyah Granit</option>
-          <option value="#92400e">Meşe / Ceviz</option>
-        </select>
-      </div>
-      <div style="display:flex;align-items:flex-end;gap:6px;">
-        <button class="btn-sec" style="flex:1;" onclick="autoAlignX()">Yan Yana Diz</button>
-        <button class="btn-del" onclick="clearMods()">Temizle</button>
-      </div>
-    </div>
+    const TYPE_DEFAULTS = {
+      kiler: { w: 600, h: 2150, d: 600, y: 0, finish: 'duz', doors: 4 },
+      kiler_firin: { w: 600, h: 2150, d: 600, y: 0, finish: 'duz', doors: 3 },
+      l_alt: { w: 900, w2: 1200, h: 850, d: 600, y: 0, finish: 'duz', doors: 2 },
+      l_ust: { w: 650, w2: 950, h: 720, d: 350, y: 1480, finish: 'cam', doors: 2 },
+      evye: { w: 800, h: 850, d: 600, y: 0, finish: 'duz', doors: 2 },
+      firin: { w: 600, h: 850, d: 600, y: 0, finish: 'duz', doors: 1 },
+      cekmece: { w: 600, h: 850, d: 600, y: 0, finish: 'duz', doors: 3 },
+      kapak: { w: 600, h: 850, d: 600, y: 0, finish: 'duz', doors: 2 },
+      bosluk: { w: 600, h: 820, d: 580, y: 0, finish: 'acik', doors: 0 },
+      ust_dolap: { w: 800, h: 720, d: 350, y: 1480, finish: 'cam', doors: 2 },
+      gardrop: { w: 1800, h: 2250, d: 600, y: 0, finish: 'duz', doors: 4 },
+      komodin: { w: 500, h: 520, d: 420, y: 0, finish: 'duz', doors: 2 },
+      ayakkabilik: { w: 900, h: 1050, d: 350, y: 0, finish: 'ayna', doors: 2 },
+      makyaj: { w: 1000, h: 780, d: 450, y: 0, finish: 'ayna', doors: 2 },
+      tv: { w: 1800, h: 480, d: 400, y: 0, finish: 'acik', doors: 3 }
+    };
 
-    <div class="chips" id="modChips"></div>
-  </div>
-</div>
+    const PRESETS = {
+      l_mutfak: [
+        { id: '1', type: 'kiler_firin', finish: 'duz', w: 600, h: 2150, d: 600, x: 0, y: 0, doors: 3 },
+        { id: '2', type: 'kiler', finish: 'duz', w: 600, h: 2150, d: 600, x: 600, y: 0, doors: 4 },
+        { id: '3', type: 'l_alt', finish: 'duz', w: 900, w2: 1200, h: 850, d: 600, x: 1200, y: 0, doors: 2 },
+        { id: '4', type: 'evye', finish: 'duz', w: 800, h: 850, d: 600, x: 1500, y: 600, doors: 2 },
+        { id: '5', type: 'bosluk', finish: 'acik', w: 600, h: 820, d: 580, x: 1500, y: 0, doors: 0 },
+        { id: '6', type: 'l_ust', finish: 'cam', w: 650, w2: 950, h: 720, d: 350, x: 1200, y: 1480, doors: 2 },
+        { id: '7', type: 'ust_dolap', finish: 'cam', w: 800, h: 720, d: 350, x: 1500, y: 1480, doors: 2 }
+      ],
+      duz_mutfak: [
+        { id: '1', type: 'kiler', finish: 'duz', w: 600, h: 2150, d: 600, x: 0, y: 0, doors: 4 },
+        { id: '2', type: 'cekmece', finish: 'duz', w: 600, h: 850, d: 600, x: 600, y: 0, doors: 3 },
+        { id: '3', type: 'firin', finish: 'duz', w: 600, h: 850, d: 600, x: 1200, y: 0, doors: 1 },
+        { id: '4', type: 'bosluk', finish: 'acik', w: 600, h: 820, d: 580, x: 1800, y: 0, doors: 0 },
+        { id: '5', type: 'evye', finish: 'duz', w: 800, h: 850, d: 600, x: 2400, y: 0, doors: 2 },
+        { id: '6', type: 'ust_dolap', finish: 'cam', w: 1200, h: 720, d: 350, x: 600, y: 1480, doors: 3 },
+        { id: '7', type: 'ust_dolap', finish: 'acik', w: 600, h: 520, d: 320, x: 1800, y: 1680, doors: 2 },
+        { id: '8', type: 'ust_dolap', finish: 'cam', w: 800, h: 720, d: 350, x: 2400, y: 1480, doors: 2 }
+      ],
+      gardrop: [
+        { id: '1', type: 'gardrop', finish: 'duz', w: 1800, h: 2250, d: 600, x: 0, y: 0, doors: 4 },
+        { id: '2', type: 'gardrop', finish: 'cam', w: 900, h: 2250, d: 600, x: 1800, y: 0, doors: 2 }
+      ],
+      yatak: [
+        { id: '1', type: 'komodin', finish: 'duz', w: 500, h: 520, d: 420, x: 0, y: 0, doors: 2 },
+        { id: '2', type: 'makyaj', finish: 'ayna', w: 1000, h: 780, d: 450, x: 750, y: 0, doors: 2 },
+        { id: '3', type: 'komodin', finish: 'duz', w: 500, h: 520, d: 420, x: 2000, y: 0, doors: 2 }
+      ],
+      antre: [
+        { id: '1', type: 'ayakkabilik', finish: 'ayna', w: 1000, h: 1050, d: 350, x: 0, y: 0, doors: 2 },
+        { id: '2', type: 'ust_dolap', finish: 'acik', w: 1000, h: 360, d: 320, x: 0, y: 1580, doors: 2 }
+      ]
+    };
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    let modules = loadInitialModules();
+    let scene, camera, renderer, controls, modelGroup;
 
-<script>
-const defaults = {
-  kiler: { w: 600, h: 2100, d: 600, y: 0, finish: 'duz' },
-  evye: { w: 800, h: 850, d: 600, y: 0, finish: 'cam' },
-  firin: { w: 600, h: 850, d: 600, y: 0, finish: 'yok' },
-  cekmece: { w: 600, h: 850, d: 600, y: 0, finish: 'cam' },
-  kapak: { w: 600, h: 850, d: 600, y: 0, finish: 'duz' },
-  komodin: { w: 500, h: 520, d: 420, y: 0, finish: 'yok' },
-  ayakkabilik: { w: 900, h: 1050, d: 350, y: 0, finish: 'ayna' },
-  makyaj: { w: 1000, h: 780, d: 450, y: 0, finish: 'ayna' },
-  tv: { w: 1600, h: 480, d: 400, y: 0, finish: 'acik' },
-  ust_dolap: { w: 800, h: 720, d: 350, y: 1480, finish: 'cam' }
-};
+    function loadInitialModules() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.modules)) return parsed.modules;
+        }
+      } catch (e) { console.warn('Kayıt okunamadı:', e); }
+      return structuredClone(PRESETS.l_mutfak);
+    }
 
-const labels = {
-  kiler: 'Kiler', evye: 'Evye', firin: 'Fırın', cekmece: 'Çekmece', kapak: 'Alt Dolap',
-  komodin: 'Komodin', ayakkabilik: 'Ayakkabılık', makyaj: 'Makyaj Masası', tv: 'TV Ünitesi', ust_dolap: 'Üst Dolap'
-};
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          doorColor: el('doorColor').value,
+          counterColor: el('counterColor').value,
+          handleColor: el('handleColor').value,
+          faucetType: el('faucetType').value,
+          modules
+        }));
+      } catch (e) { console.warn('Kayıt hatası:', e); }
+    }
 
-let mods = JSON.parse(localStorage.getItem('ustavitrin3d_v2') || 'null') || [
-  { type: 'kiler', finish: 'duz', w: 600, h: 2100, d: 600, x: 0, y: 0 },
-  { type: 'cekmece', finish: 'cam', w: 600, h: 850, d: 600, x: 600, y: 0 },
-  { type: 'firin', finish: 'yok', w: 600, h: 850, d: 600, x: 1200, y: 0 },
-  { type: 'evye', finish: 'cam', w: 800, h: 850, d: 600, x: 1800, y: 0 },
-  { type: 'ust_dolap', finish: 'cam', w: 800, h: 720, d: 350, x: 1800, y: 1480 }
-];
+    function el(id) { return document.getElementById(id); }
 
-let scene, camera, renderer, controls, group;
+    function showToast(msg) {
+      const t = el('toastMsg');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.add('hidden'), 2200);
+    }
 
-function syncDefaults() {
-  const d = defaults[document.getElementById('modType').value];
-  if (!d) return;
-  document.getElementById('modW').value = d.w;
-  document.getElementById('modH').value = d.h;
-  document.getElementById('modD').value = d.d;
-  document.getElementById('modY').value = d.y;
-  document.getElementById('finishType').value = d.finish;
-}
+    function applyTypeDefaults() {
+      const type = el('modType').value;
+      const d = TYPE_DEFAULTS[type] || TYPE_DEFAULTS.kapak;
+      el('modW').value = d.w;
+      el('modH').value = d.h;
+      el('modD').value = d.d;
+      el('modY').value = d.y;
+      el('modFinish').value = d.finish;
+      el('modDoors').value = d.doors || 2;
+      el('modW2').value = d.w2 || 1000;
+      const showExtra = ['l_alt', 'l_ust', 'gardrop', 'kiler', 'kiler_firin'].includes(type);
+      el('lExtraRow').classList.toggle('hidden', !showExtra);
+    }
 
-function init3D() {
-  const container = document.getElementById('viewport');
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0f172a');
+    function initThree() {
+      const container = el('viewport');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color('#0b1220');
 
-  camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
-  camera.position.set(2.8, 1.9, 4.4);
+      camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.05, 120);
+      camera.position.set(3.2, 2.5, 4.6);
 
-  renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(container.clientWidth, container.clientHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  container.appendChild(renderer.domElement);
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
 
-  controls = new THREE.OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.target.set(0, 0.9, 0);
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.target.set(0.9, 1.0, 0.4);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.78));
-  const dir = new THREE.DirectionalLight(0xffffff, 0.85);
-  dir.position.set(5, 8, 6);
-  scene.add(dir);
+      const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.85);
+      scene.add(hemi);
 
-  group = new THREE.Group();
-  scene.add(group);
+      const keyLight = new THREE.DirectionalLight(0xffffff, 0.95);
+      keyLight.position.set(5, 8, 6);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      scene.add(keyLight);
 
-  window.addEventListener('resize', () => {
-    camera.aspect = container.clientWidth / container.clientHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(container.clientWidth, container.clientHeight);
-  });
+      const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
+      fillLight.position.set(-5, 4, -3);
+      scene.add(fillLight);
 
-  buildScene();
-  animate();
-}
+      modelGroup = new THREE.Group();
+      scene.add(modelGroup);
 
-function animate() {
-  requestAnimationFrame(animate);
-  controls.update();
-  renderer.render(scene, camera);
-}
+      window.addEventListener('resize', handleResize);
+      buildScene();
+      animate();
+    }
 
-function resetCam() {
-  camera.position.set(2.8, 1.9, 4.4);
-  controls.target.set(0, 0.9, 0);
-  controls.update();
-}
+    function handleResize() {
+      const c = el('viewport');
+      if (!c.clientWidth || !c.clientHeight) return;
+      camera.aspect = c.clientWidth / c.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(c.clientWidth, c.clientHeight);
+    }
 
-function togglePanel() {
-  const p = document.getElementById('controlPanel');
-  const b = document.getElementById('panelBtn');
-  p.classList.toggle('hidden');
-  b.textContent = p.classList.contains('hidden') ? 'Düzenle' : 'Müşteri Modu';
-  setTimeout(() => {
-    const c = document.getElementById('viewport');
-    camera.aspect = c.clientWidth / c.clientHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(c.clientWidth, c.clientHeight);
-  }, 50);
-}
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
 
-function addBox(w, h, d, mat, x, y, z) {
-  const geo = new THREE.BoxGeometry(w, h, d);
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(x, y, z);
-  const edges = new THREE.EdgesGeometry(geo);
-  mesh.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: '#1e293b', transparent: true, opacity: 0.35 })));
-  group.add(mesh);
-  return mesh;
-}
+    function setCamPreset(preset) {
+      const box = new THREE.Box3().setFromObject(modelGroup);
+      const center = box.isEmpty() ? new THREE.Vector3(0.9, 1.0, 0.4) : box.getCenter(new THREE.Vector3());
+      const size = box.isEmpty() ? new THREE.Vector3(2.5, 2, 1.5) : box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 1.6);
 
-function buildScene() {
-  while (group.children.length > 0) group.remove(group.children[0]);
-
-  const doorMat = new THREE.MeshStandardMaterial({ color: document.getElementById('doorColor').value, roughness: 0.45 });
-  const bodyMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.65 });
-  const plinthMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 });
-  const counterMat = new THREE.MeshStandardMaterial({ color: document.getElementById('counterColor').value, roughness: 0.25 });
-  const metalMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.8, roughness: 0.25 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.35 });
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: '#bae6fd', transparent: true, opacity: 0.42, roughness: 0.1 });
-  const mirrorMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.95, roughness: 0.08 });
-
-  const maxX = mods.reduce((m, item) => Math.max(m, (item.x || 0) + item.w), 1200) / 1000;
-  document.getElementById('totalBadge').textContent = `Genişlik: ${Math.round(maxX * 1000)} mm`;
-
-  // Zemin ve duvar
-  addBox(Math.max(maxX + 2, 4), 0.05, 3, new THREE.MeshStandardMaterial({ color: '#334155' }), maxX / 2, -0.025, 0.3);
-  addBox(Math.max(maxX + 2, 4), 2.8, 0.06, new THREE.MeshStandardMaterial({ color: '#475569' }), maxX / 2, 1.4, -0.35);
-
-  mods.forEach(m => {
-    const w = m.w / 1000, h = m.h / 1000, d = m.d / 1000;
-    const cx = (m.x || 0) / 1000 + w / 2;
-    const baseY = (m.y || 0) / 1000;
-    const cz = -0.32 + d / 2;
-    const doorZ = cz + d / 2 - 0.01;
-
-    if (m.type === 'ust_dolap') {
-      addBox(w - 0.004, h, d - 0.02, bodyMat, cx, baseY + h / 2, cz - 0.01);
-      if (m.finish === 'acik') {
-        addBox(w - 0.04, 0.02, d - 0.06, bodyMat, cx, baseY + h * 0.5, cz);
+      controls.target.copy(center);
+      if (preset === 'cephe') {
+        camera.position.set(center.x, center.y, center.z + maxDim * 1.65);
+      } else if (preset === 'ust') {
+        camera.position.set(center.x, center.y + maxDim * 1.7, center.z + 0.01);
       } else {
-        const mat = m.finish === 'cam' ? glassMat : m.finish === 'ayna' ? mirrorMat : doorMat;
-        addBox(w / 2 - 0.006, h - 0.01, 0.02, mat, cx - w / 4, baseY + h / 2, doorZ);
-        addBox(w / 2 - 0.006, h - 0.01, 0.02, mat, cx + w / 4, baseY + h / 2, doorZ);
+        camera.position.set(center.x + maxDim * 1.15, center.y + maxDim * 0.72, center.z + maxDim * 1.35);
       }
-      return;
+      controls.update();
     }
 
-    const plinthH = m.type === 'komodin' ? 0.08 : 0.1;
-    const bodyH = Math.max(h - plinthH, 0.2);
-    addBox(w - 0.004, plinthH, d - 0.04, plinthMat, cx, baseY + plinthH / 2, cz - 0.01);
-    addBox(w - 0.004, bodyH, d - 0.02, bodyMat, cx, baseY + plinthH + bodyH / 2, cz - 0.01);
-
-    if (['evye', 'firin', 'cekmece', 'kapak', 'komodin', 'makyaj', 'tv'].includes(m.type)) {
-      addBox(w, 0.035, d + 0.02, counterMat, cx, baseY + h + 0.0175, cz + 0.01);
+    function addBox(w, h, d, mat, x, y, z, castShadow = true) {
+      const geo = new THREE.BoxGeometry(Math.max(w, 0.004), Math.max(h, 0.004), Math.max(d, 0.004));
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = true;
+      const edges = new THREE.EdgesGeometry(geo);
+      mesh.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: '#0f172a', transparent: true, opacity: 0.25 })));
+      modelGroup.add(mesh);
+      return mesh;
     }
 
-    if (m.type === 'cekmece' || m.type === 'komodin') {
-      const count = m.type === 'komodin' ? 2 : 3;
-      const dh = bodyH / count;
-      for (let k = 0; k < count; k++) {
-        addBox(w - 0.008, dh - 0.01, 0.02, doorMat, cx, baseY + plinthH + dh * k + dh / 2, doorZ);
+    function addCylinder(rTop, rBot, h, mat, x, y, z, rotX = 0) {
+      const geo = new THREE.CylinderGeometry(rTop, rBot, h, 16);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      mesh.rotation.x = rotX;
+      modelGroup.add(mesh);
+      return mesh;
+    }
+
+    function buildFaucet(mat, x, y, z, type) {
+      // Batarya gövdesi ve çıkış ucu
+      addCylinder(0.016, 0.02, 0.08, mat, x, y + 0.04, z);
+      if (type === 'spiral') {
+        addCylinder(0.012, 0.012, 0.28, mat, x, y + 0.18, z);
+        addBox(0.03, 0.03, 0.18, mat, x, y + 0.31, z + 0.08);
+        addCylinder(0.022, 0.016, 0.07, mat, x, y + 0.27, z + 0.16);
+      } else if (type === 'duvar') {
+        addBox(0.08, 0.04, 0.06, mat, x, y + 0.16, z - 0.12);
+        addBox(0.024, 0.024, 0.22, mat, x, y + 0.16, z - 0.02);
+      } else {
+        addCylinder(0.011, 0.011, 0.22, mat, x, y + 0.14, z);
+        addBox(0.022, 0.022, 0.15, mat, x, y + 0.25, z + 0.07);
       }
-    } else if (m.type === 'firin') {
-      addBox(w * 0.8, 0.015, d * 0.7, darkMat, cx, baseY + h + 0.042, cz);
-      addBox(w - 0.02, Math.min(0.56, bodyH * 0.75), 0.025, darkMat, cx, baseY + h - 0.3, doorZ);
-      addBox(w - 0.02, 0.07, 0.45, metalMat, cx, baseY + h + 0.62, -0.32 + 0.225);
-      addBox(w * 0.35, 0.62, 0.28, metalMat, cx, baseY + h + 0.96, -0.32 + 0.14);
-    } else if (m.type === 'evye') {
-      addBox(w * 0.72, 0.012, d * 0.66, metalMat, cx, baseY + h + 0.04, cz);
-      addBox(0.025, 0.24, 0.025, metalMat, cx, baseY + h + 0.16, -0.32 + 0.12);
-      addBox(w / 2 - 0.006, bodyH - 0.01, 0.02, doorMat, cx - w / 4, baseY + plinthH + bodyH / 2, doorZ);
-      addBox(w / 2 - 0.006, bodyH - 0.01, 0.02, doorMat, cx + w / 4, baseY + plinthH + bodyH / 2, doorZ);
-    } else if (m.type === 'makyaj') {
-      addBox(w - 0.008, bodyH * 0.35, 0.02, doorMat, cx, baseY + plinthH + bodyH * 0.82, doorZ);
-      if (m.finish === 'ayna') {
-        addBox(w * 0.75, 0.75, 0.025, mirrorMat, cx, baseY + h + 0.48, -0.30);
+    }
+
+    function buildScene() {
+      if (!scene) return;
+      while (modelGroup.children.length > 0) modelGroup.remove(modelGroup.children[0]);
+
+      const doorHex = el('doorColor').value;
+      const counterHex = el('counterColor').value;
+      const handleHex = el('handleColor').value;
+      const faucetType = el('faucetType').value;
+
+      const doorMat = new THREE.MeshStandardMaterial({ color: doorHex, roughness: 0.45, metalness: 0.05 });
+      const bodyMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.65 });
+      const plinthMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6 });
+      const counterMat = new THREE.MeshStandardMaterial({ color: counterHex, roughness: 0.25, metalness: 0.08 });
+      const handleMat = new THREE.MeshStandardMaterial({ color: handleHex, roughness: 0.28, metalness: 0.75 });
+      const faucetMat = new THREE.MeshStandardMaterial({
+        color: faucetType === 'siyah' ? '#0f172a' : '#d1d5db',
+        roughness: 0.2,
+        metalness: faucetType === 'siyah' ? 0.5 : 0.9
+      });
+      const darkMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.35, metalness: 0.4 });
+      const glassMat = new THREE.MeshPhysicalMaterial({ color: '#bae6fd', transparent: true, opacity: 0.38, roughness: 0.08 });
+      const mirrorMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.95, roughness: 0.06 });
+
+      // Zemin ve arka duvarlar (L dönüşü destekleyecek genişlikte)
+      addBox(8.5, 0.04, 7.5, new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.85 }), 1.8, -0.02, 1.8, false);
+      addBox(8.5, 2.9, 0.06, new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.9 }), 1.8, 1.45, -0.03, false);
+
+      const plinthH = 0.10;
+      const counterH = 0.038;
+
+      modules.forEach((m) => {
+        const w = (m.w || 600) / 1000;
+        const h = (m.h || 850) / 1000;
+        const d = (m.d || 600) / 1000;
+        const x = (m.x || 0) / 1000;
+        const y = (m.y || 0) / 1000;
+        const cx = x + w / 2;
+        const cz = d / 2;
+        const frontZ = d - 0.012;
+        const doorMatActive = m.finish === 'cam' ? glassMat : m.finish === 'ayna' ? mirrorMat : doorMat;
+
+        if (m.type === 'l_alt') {
+          const w2 = (m.w2 || 1200) / 1000;
+          const bodyH = Math.max(h - plinthH, 0.2);
+          // Kol 1 (X ekseni)
+          addBox(w, plinthH, d - 0.04, plinthMat, cx, plinthH / 2, cz - 0.02);
+          addBox(w, bodyH, d - 0.02, bodyMat, cx, plinthH + bodyH / 2, cz - 0.01);
+          addBox(w + 0.02, counterH, d + 0.02, counterMat, cx, h + counterH / 2, cz + 0.01);
+          // Kol 2 (Z ekseni dönüşü)
+          addBox(d - 0.02, plinthH, w2, plinthMat, x + w - d / 2, plinthH / 2, w2 / 2);
+          addBox(d - 0.02, bodyH, w2, bodyMat, x + w - d / 2, plinthH + bodyH / 2, w2 / 2);
+          addBox(d + 0.02, counterH, w2 + 0.02, counterMat, x + w - d / 2, h + counterH / 2, w2 / 2 + 0.01);
+          // Ön kapaklar
+          addBox(w * 0.52, bodyH - 0.012, 0.02, doorMatActive, x + w * 0.28, plinthH + bodyH / 2, frontZ);
+          addBox(0.02, bodyH - 0.012, w2 * 0.55, doorMatActive, x + w - 0.012, plinthH + bodyH / 2, w2 * 0.65);
+          return;
+        }
+
+        if (m.type === 'l_ust') {
+          const w2 = (m.w2 || 950) / 1000;
+          addBox(w, h, d - 0.02, bodyMat, cx, y + h / 2, cz - 0.01);
+          addBox(d - 0.02, h, w2, bodyMat, x + w - d / 2, y + h / 2, w2 / 2);
+          addBox(w * 0.55, h - 0.012, 0.02, doorMatActive, x + w * 0.28, y + h / 2, frontZ);
+          addBox(0.02, h - 0.012, w2 * 0.55, doorMatActive, x + w - 0.012, y + h / 2, w2 * 0.65);
+          return;
+        }
+
+        if (m.type === 'bosluk') {
+          // Makine / açık niş: sadece yanaklar ve üst tabla (kapak yok)
+          addBox(0.02, h, d - 0.02, bodyMat, x + 0.01, y + h / 2, cz);
+          addBox(0.02, h, d - 0.02, bodyMat, x + w - 0.01, y + h / 2, cz);
+          addBox(w, 0.02, d - 0.02, bodyMat, cx, y + h - 0.01, cz);
+          return;
+        }
+
+        if (m.type === 'kiler' || m.type === 'kiler_firin') {
+          addBox(w, plinthH, d - 0.04, plinthMat, cx, plinthH / 2, cz - 0.02);
+          const bodyH = h - plinthH;
+          addBox(w, bodyH, d - 0.02, bodyMat, cx, plinthH + bodyH / 2, cz - 0.01);
+
+          // Alt 2 kapak
+          const lowH = 0.74;
+          addBox(w / 2 - 0.005, lowH, 0.02, doorMat, x + w * 0.25, plinthH + lowH / 2, frontZ);
+          addBox(w / 2 - 0.005, lowH, 0.02, doorMat, x + w * 0.75, plinthH + lowH / 2, frontZ);
+          addBox(0.012, 0.12, 0.025, handleMat, x + w * 0.46, plinthH + lowH - 0.1, frontZ + 0.015);
+          addBox(0.012, 0.12, 0.025, handleMat, x + w * 0.54, plinthH + lowH - 0.1, frontZ + 0.015);
+
+          if (m.type === 'kiler_firin') {
+            // Orta fırın nişi (60cm)
+            const ovenY = plinthH + lowH + 0.30;
+            addBox(w - 0.04, 0.56, 0.024, darkMat, cx, ovenY, frontZ);
+            addBox(w - 0.12, 0.32, 0.012, glassMat, cx, ovenY + 0.02, frontZ + 0.014);
+            // Üst 2 kapak
+            const topH = Math.max(bodyH - lowH - 0.60, 0.25);
+            const topY = plinthH + lowH + 0.60 + topH / 2;
+            addBox(w / 2 - 0.005, topH, 0.02, doorMatActive, x + w * 0.25, topY, frontZ);
+            addBox(w / 2 - 0.005, topH, 0.02, doorMatActive, x + w * 0.75, topY, frontZ);
+          } else {
+            // 1 açık raf + üst 2 kapak (4 kapak + 1 açık raf)
+            const shelfY = plinthH + lowH + 0.16;
+            addBox(w - 0.03, 0.022, d - 0.05, bodyMat, cx, shelfY, cz);
+            const topH = Math.max(bodyH - lowH - 0.34, 0.3);
+            const topY = plinthH + lowH + 0.34 + topH / 2;
+            addBox(w / 2 - 0.005, topH, 0.02, doorMatActive, x + w * 0.25, topY, frontZ);
+            addBox(w / 2 - 0.005, topH, 0.02, doorMatActive, x + w * 0.75, topY, frontZ);
+          }
+          return;
+        }
+
+        if (m.type === 'gardrop') {
+          const doors = Math.max(2, Math.min(6, m.doors || 4));
+          addBox(w, plinthH, d - 0.04, plinthMat, cx, plinthH / 2, cz - 0.02);
+          const bodyH = h - plinthH;
+          addBox(w, bodyH, d - 0.02, bodyMat, cx, plinthH + bodyH / 2, cz - 0.01);
+          if (m.finish === 'acik') {
+            for (let s = 1; s <= 4; s++) {
+              addBox(w - 0.04, 0.02, d - 0.05, bodyMat, cx, plinthH + (bodyH / 5) * s, cz);
+            }
+          } else {
+            const dw = w / doors;
+            for (let k = 0; k < doors; k++) {
+              const dx = x + dw * k + dw / 2;
+              addBox(dw - 0.008, bodyH - 0.012, 0.022, doorMatActive, dx, plinthH + bodyH / 2, frontZ);
+              addBox(0.012, 0.18, 0.025, handleMat, dx + (k % 2 === 0 ? dw * 0.38 : -dw * 0.38), plinthH + bodyH * 0.5, frontZ + 0.016);
+            }
+          }
+          return;
+        }
+
+        if (m.type === 'ust_dolap') {
+          addBox(w, h, d - 0.02, bodyMat, cx, y + h / 2, cz - 0.01);
+          if (m.finish === 'acik') {
+            addBox(w - 0.03, 0.02, d - 0.05, bodyMat, cx, y + h * 0.36, cz);
+            addBox(w - 0.03, 0.02, d - 0.05, bodyMat, cx, y + h * 0.68, cz);
+          } else {
+            const doors = Math.max(1, Math.min(4, m.doors || 2));
+            const dw = w / doors;
+            for (let k = 0; k < doors; k++) {
+              addBox(dw - 0.008, h - 0.012, 0.02, doorMatActive, x + dw * k + dw / 2, y + h / 2, frontZ);
+            }
+            if (m.finish === 'cam') {
+              addBox(w - 0.04, 0.018, d - 0.07, bodyMat, cx, y + h * 0.5, cz);
+            }
+          }
+          return;
+        }
+
+        // Alt modüller (evye, firin, cekmece, kapak, komodin, ayakkabilik, makyaj, tv)
+        const hasPlinth = m.type !== 'komodin';
+        const pH = hasPlinth ? plinthH : 0.06;
+        const bodyH = Math.max(h - pH, 0.18);
+        addBox(w, pH, d - 0.04, plinthMat, cx, y + pH / 2, cz - 0.02);
+        addBox(w, bodyH, d - 0.02, bodyMat, cx, y + pH + bodyH / 2, cz - 0.01);
+
+        const hasCounter = ['evye', 'firin', 'cekmece', 'kapak', 'komodin', 'makyaj', 'tv'].includes(m.type);
+        if (hasCounter) {
+          addBox(w + 0.01, counterH, d + 0.02, counterMat, cx, y + h + counterH / 2, cz + 0.01);
+        }
+
+        if (m.type === 'cekmece' || m.type === 'komodin') {
+          const count = m.type === 'komodin' ? 2 : 3;
+          const dh = bodyH / count;
+          for (let k = 0; k < count; k++) {
+            const dy = y + pH + dh * k + dh / 2;
+            addBox(w - 0.008, dh - 0.01, 0.02, m.finish === 'acik' ? glassMat : doorMat, cx, dy, frontZ);
+            addBox(Math.min(w * 0.35, 0.18), 0.012, 0.025, handleMat, cx, dy + dh * 0.25, frontZ + 0.016);
+          }
+        } else if (m.type === 'firin') {
+          addBox(w * 0.78, 0.014, d * 0.68, darkMat, cx, y + h + counterH + 0.007, cz);
+          addBox(w - 0.03, Math.min(0.56, bodyH * 0.75), 0.024, darkMat, cx, y + h - 0.30, frontZ);
+          addBox(w - 0.11, 0.30, 0.012, glassMat, cx, y + h - 0.28, frontZ + 0.014);
+          // Davlumbaz
+          addBox(w - 0.02, 0.065, 0.44, handleMat, cx, y + h + counterH + 0.62, 0.22);
+          addBox(w * 0.34, 0.62, 0.26, handleMat, cx, y + h + counterH + 0.96, 0.14);
+        } else if (m.type === 'evye') {
+          addBox(w * 0.72, 0.012, d * 0.64, handleMat, cx, y + h + counterH + 0.006, cz);
+          buildFaucet(faucetMat, cx, y + h + counterH + 0.01, 0.16, faucetType);
+          addBox(w / 2 - 0.006, bodyH - 0.01, 0.02, doorMat, x + w * 0.25, y + pH + bodyH / 2, frontZ);
+          addBox(w / 2 - 0.006, bodyH - 0.01, 0.02, doorMat, x + w * 0.75, y + pH + bodyH / 2, frontZ);
+        } else if (m.type === 'makyaj') {
+          addBox(w - 0.01, bodyH * 0.32, 0.02, doorMat, cx, y + pH + bodyH * 0.82, frontZ);
+          addBox(w * 0.76, 0.78, 0.025, mirrorMat, cx, y + h + counterH + 0.46, 0.04);
+        } else if (m.type === 'tv') {
+          addBox(w * 0.68, 0.62, 0.03, darkMat, cx, y + h + counterH + 0.46, 0.04);
+          if (m.finish !== 'acik') {
+            addBox(w - 0.01, bodyH - 0.012, 0.02, doorMatActive, cx, y + pH + bodyH / 2, frontZ);
+          }
+        } else {
+          if (m.finish === 'acik') {
+            addBox(w - 0.03, 0.02, d - 0.05, bodyMat, cx, y + pH + bodyH * 0.5, cz);
+          } else {
+            addBox(w / 2 - 0.006, bodyH - 0.012, 0.02, doorMatActive, x + w * 0.25, y + pH + bodyH / 2, frontZ);
+            addBox(w / 2 - 0.006, bodyH - 0.012, 0.02, doorMatActive, x + w * 0.75, y + pH + bodyH / 2, frontZ);
+          }
+        }
+      });
+
+      renderModuleList();
+      saveState();
+    }
+
+    function renderModuleList() {
+      const list = el('moduleList');
+      el('summaryBadge').textContent = `${modules.length} modül`;
+      if (!modules.length) {
+        list.innerHTML = '<div class="text-xs text-slate-500 py-2">Henüz modül yok. Şablon seç veya yukarıdan ekle.</div>';
+        return;
       }
-    } else if (m.type === 'tv') {
-      addBox(w * 0.7, 0.55, 0.03, darkMat, cx, baseY + h + 0.42, -0.30);
-      addBox(w - 0.008, bodyH - 0.01, 0.02, m.finish === 'acik' ? glassMat : doorMat, cx, baseY + plinthH + bodyH / 2, doorZ);
-    } else {
-      const mat = m.finish === 'ayna' ? mirrorMat : m.finish === 'cam' ? glassMat : doorMat;
-      addBox(w / 2 - 0.006, bodyH - 0.01, 0.02, mat, cx - w / 4, baseY + plinthH + bodyH / 2, doorZ);
-      addBox(w / 2 - 0.006, bodyH - 0.01, 0.02, mat, cx + w / 4, baseY + plinthH + bodyH / 2, doorZ);
+      list.innerHTML = modules.map((m, i) => `
+        <div class="flex items-center justify-between gap-2 bg-slate-950/70 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs">
+          <div class="min-w-0">
+            <div class="font-medium text-slate-100 truncate">${i + 1}. ${TYPE_LABELS[m.type] || m.type}</div>
+            <div class="text-[10px] text-slate-400">${m.w}×${m.h}×${m.d} • X:${m.x || 0} Y:${m.y || 0} • ${m.finish}</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="moveModule(${i}, -1)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700">↑</button>
+            <button onclick="moveModule(${i}, 1)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700">↓</button>
+            <button onclick="duplicateModule(${i})" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700">Kopya</button>
+            <button onclick="deleteModule(${i})" class="px-1.5 py-0.5 rounded bg-rose-900/70 hover:bg-rose-800 text-rose-100">Sil</button>
+          </div>
+        </div>
+      `).join('');
     }
 
-    // Mutfak alt modüllerinde isteğe bağlı üst dolap
-    if (['evye', 'cekmece', 'kapak'].includes(m.type) && ['cam', 'duz'].includes(m.finish)) {
-      const uh = 0.72, ud = 0.35, uy = Math.max(h + 0.62, 1.48);
-      addBox(w - 0.004, uh, ud - 0.02, bodyMat, cx, uy + uh / 2, -0.32 + ud / 2 - 0.01);
-      const uMat = m.finish === 'cam' ? glassMat : doorMat;
-      addBox(w / 2 - 0.006, uh - 0.01, 0.02, uMat, cx - w / 4, uy + uh / 2, -0.32 + ud - 0.01);
-      addBox(w / 2 - 0.006, uh - 0.01, 0.02, uMat, cx + w / 4, uy + uh / 2, -0.32 + ud - 0.01);
+    function addModule() {
+      const type = el('modType').value;
+      const w = Math.max(250, +el('modW').value || 600);
+      const h = Math.max(250, +el('modH').value || 850);
+      const d = Math.max(250, +el('modD').value || 600);
+      const y = Math.max(0, +el('modY').value || 0);
+      const w2 = Math.max(400, +el('modW2').value || 1000);
+      const doors = Math.max(0, Math.min(6, +el('modDoors').value || 2));
+      const finish = el('modFinish').value;
+
+      const maxRight = modules
+        .filter(m => m.type !== 'l_ust' && m.type !== 'ust_dolap')
+        .reduce((acc, m) => Math.max(acc, (m.x || 0) + (m.w || 600)), 0);
+
+      const x = (type === 'ust_dolap' || type === 'l_ust') ? Math.max(0, maxRight - w) : maxRight;
+      modules.push({ id: String(Date.now()), type, finish, w, w2, h, d, x, y, doors });
+      buildScene();
+      showToast('Modül eklendi');
     }
-  });
 
-  renderChips();
-}
+    function autoAlign() {
+      let x = 0;
+      modules.forEach(m => {
+        if (m.type !== 'ust_dolap' && m.type !== 'l_ust') {
+          m.x = x;
+          x += (m.w || 600);
+        }
+      });
+      buildScene();
+      showToast('Alt modüller sıraya dizildi');
+    }
 
-function renderChips() {
-  const c = document.getElementById('modChips');
-  c.innerHTML = mods.map((m, i) => `
-    <div class="chip">
-      <span>${labels[m.type]} ${m.w}×${m.h}×${m.d} (Y:${m.y || 0})</span>
-      <button class="btn-del" onclick="removeMod(${i})">Sil</button>
-    </div>
-  `).join('');
-}
+    function moveModule(i, dir) {
+      const j = i + dir;
+      if (j < 0 || j >= modules.length) return;
+      [modules[i], modules[j]] = [modules[j], modules[i]];
+      buildScene();
+    }
 
-function save() { localStorage.setItem('ustavitrin3d_v2', JSON.stringify(mods)); }
+    function duplicateModule(i) {
+      const src = modules[i];
+      if (!src) return;
+      const copy = structuredClone(src);
+      copy.id = String(Date.now());
+      copy.x = (src.x || 0) + (src.w || 600);
+      modules.splice(i + 1, 0, copy);
+      buildScene();
+      showToast('Modül kopyalandı');
+    }
 
-function addMod() {
-  const type = document.getElementById('modType').value;
-  const w = +document.getElementById('modW').value || 600;
-  const h = +document.getElementById('modH').value || 850;
-  const d = +document.getElementById('modD').value || 600;
-  const y = +document.getElementById('modY').value || 0;
-  const finish = document.getElementById('finishType').value;
-  const lastX = type === 'ust_dolap' ? 0 : mods.filter(m => m.type !== 'ust_dolap').reduce((s, m) => Math.max(s, (m.x || 0) + m.w), 0);
-  mods.push({ type, finish, w, h, d, x: lastX, y });
-  save(); buildScene();
-}
+    function deleteModule(i) {
+      modules.splice(i, 1);
+      buildScene();
+    }
 
-function autoAlignX() {
-  let x = 0;
-  mods.forEach(m => {
-    if (m.type !== 'ust_dolap') { m.x = x; x += m.w; }
-  });
-  save(); buildScene();
-}
+    function clearModules() {
+      modules = [];
+      buildScene();
+      showToast('Sahne temizlendi');
+    }
 
-function removeMod(i) { mods.splice(i, 1); save(); buildScene(); }
-function clearMods() { mods = []; save(); buildScene(); }
+    function loadPreset(key) {
+      if (!PRESETS[key]) return;
+      modules = structuredClone(PRESETS[key]);
+      buildScene();
+      setCamPreset('genel');
+      showToast('Şablon yüklendi');
+    }
 
-function loadPreset(name) {
-  if (name === 'komodin') {
-    mods = [
-      { type: 'komodin', finish: 'yok', w: 500, h: 520, d: 420, x: 0, y: 0 },
-      { type: 'komodin', finish: 'yok', w: 500, h: 520, d: 420, x: 900, y: 0 }
-    ];
-  } else if (name === 'ayakkabilik') {
-    mods = [
-      { type: 'ayakkabilik', finish: 'ayna', w: 900, h: 1050, d: 350, x: 0, y: 0 },
-      { type: 'ust_dolap', finish: 'acik', w: 900, h: 350, d: 320, x: 0, y: 1550 }
-    ];
-  } else if (name === 'makyaj') {
-    mods = [
-      { type: 'makyaj', finish: 'ayna', w: 1000, h: 780, d: 450, x: 0, y: 0 }
-    ];
-  } else if (name === 'tv') {
-    mods = [
-      { type: 'tv', finish: 'acik', w: 1800, h: 480, d: 400, x: 0, y: 0 },
-      { type: 'ust_dolap', finish: 'cam', w: 500, h: 900, d: 320, x: 1900, y: 480 }
-    ];
-  } else {
-    mods = [
-      { type: 'kiler', finish: 'duz', w: 600, h: 2100, d: 600, x: 0, y: 0 },
-      { type: 'cekmece', finish: 'cam', w: 600, h: 850, d: 600, x: 600, y: 0 },
-      { type: 'firin', finish: 'yok', w: 600, h: 850, d: 600, x: 1200, y: 0 },
-      { type: 'evye', finish: 'cam', w: 800, h: 850, d: 600, x: 1800, y: 0 }
-    ];
-  }
-  save(); buildScene(); resetCam();
-}
+    function onStyleChange() {
+      buildScene();
+    }
 
-init3D();
-</script>
+    function toggleCustomerMode() {
+      const panel = el('controlPanel');
+      const btn = el('customerModeBtn');
+      const hidden = panel.classList.toggle('hidden');
+      btn.textContent = hidden ? 'Düzenle' : 'Müşteri Modu';
+      setTimeout(handleResize, 60);
+    }
+
+    function exportPNG() {
+      try {
+        renderer.render(scene, camera);
+        const link = document.createElement('a');
+        link.download = 'ustavitrin-3d.png';
+        link.href = renderer.domElement.toDataURL('image/png');
+        link.click();
+        showToast('PNG indirildi');
+      } catch (e) {
+        showToast('PNG alınamadı');
+      }
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify({
+        doorColor: el('doorColor').value,
+        counterColor: el('counterColor').value,
+        handleColor: el('handleColor').value,
+        faucetType: el('faucetType').value,
+        modules
+      }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ustavitrin-proje.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('JSON yedeklendi');
+    }
+
+    function importJSON(evt) {
+      const file = evt.target.files && evt.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!Array.isArray(data.modules)) throw new Error('Geçersiz dosya');
+          if (data.doorColor) el('doorColor').value = data.doorColor;
+          if (data.counterColor) el('counterColor').value = data.counterColor;
+          if (data.handleColor) el('handleColor').value = data.handleColor;
+          if (data.faucetType) el('faucetType').value = data.faucetType;
+          modules = data.modules;
+          buildScene();
+          setCamPreset('genel');
+          showToast('Proje yüklendi');
+        } catch (err) {
+          showToast('JSON okunamadı');
+        }
+      };
+      reader.readAsText(file);
+      evt.target.value = '';
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const s = JSON.parse(raw);
+          if (s.doorColor) el('doorColor').value = s.doorColor;
+          if (s.counterColor) el('counterColor').value = s.counterColor;
+          if (s.handleColor) el('handleColor').value = s.handleColor;
+          if (s.faucetType) el('faucetType').value = s.faucetType;
+        }
+      } catch (e) {}
+      applyTypeDefaults();
+      initThree();
+      setCamPreset('genel');
+    });
+  </script>
 </body>
 </html>
+```
