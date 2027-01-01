@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>UstaVitrin 3D — Mobilya & Mutfak Vitrin</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: #0f172a; color: #f8fafc; overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
+  .topbar { background: #1e293b; border-bottom: 1px solid #334155; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; z-index: 10; }
+  .topbar h1 { font-size: 1rem; color: #f59e0b; white-space: nowrap; }
+  .topbar-btns { display: flex; gap: 6px; }
+  .main { flex: 1; position: relative; display: flex; flex-direction: column; }
+  #viewport { flex: 1; width: 100%; height: 100%; display: block; touch-action: none; }
+  .panel { background: #1e293b; border-top: 1px solid #334155; padding: 10px 12px; max-height: 48vh; overflow-y: auto; z-index: 10; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px; margin-bottom: 8px; }
+  label { font-size: 0.72rem; color: #cbd5e1; display: block; margin-bottom: 3px; }
+  input, select { width: 100%; padding: 7px 8px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 0.82rem; }
+  button { padding: 8px 10px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.8rem; }
+  .btn-primary { background: #f59e0b; color: #0f172a; }
+  .btn-sec { background: #334155; color: #f8fafc; }
+  .btn-del { background: #ef4444; color: #fff; padding: 4px 7px; font-size: 0.72rem; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chip { background: #0f172a; border: 1px solid #475569; border-radius: 6px; padding: 5px 8px; font-size: 0.76rem; display: flex; align-items: center; gap: 6px; }
+  .chip button { padding: 2px 6px; font-size: 0.7rem; }
+  .badge { font-size: 0.75rem; color: #94a3b8; }
+  .hidden { display: none !important; }
+  .cam-hint { position: absolute; top: 10px; left: 10px; background: rgba(15,23,42,0.75); padding: 5px 9px; border-radius: 6px; font-size: 0.72rem; color: #cbd5e1; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>UstaVitrin 3D</h1>
+  <div class="badge" id="totalBadge">Toplam: 0 mm</div>
+  <div class="topbar-btns">
+    <button class="btn-sec" onclick="resetCam()">Açı</button>
+    <button class="btn-primary" onclick="togglePanel()" id="panelBtn">Müşteri Modu</button>
+  </div>
+</div>
+
+<div class="main">
+  <div id="viewport"></div>
+  <div class="cam-hint">Çevir • Yakınlaş • Müşteri Modu ile sade ekran</div>
+
+  <div class="panel" id="controlPanel">
+    <div class="presets">
+      <button class="btn-sec" onclick="loadPreset('mutfak')">Mutfak</button>
+      <button class="btn-sec" onclick="loadPreset('komodin')">Komodin</button>
+      <button class="btn-sec" onclick="loadPreset('ayakkabilik')">Ayakkabılık</button>
+      <button class="btn-sec" onclick="loadPreset('makyaj')">Makyaj Masası</button>
+      <button class="btn-sec" onclick="loadPreset('tv')">TV Ünitesi</button>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label>Modül</label>
+        <select id="modType" onchange="syncDefaults()">
+          <optgroup label="Mutfak">
+            <option value="kiler">Kiler Dolabı</option>
+            <option value="evye">Evye + Musluk</option>
+            <option value="firin">Fırın + Ocak + Davlumbaz</option>
+            <option value="cekmece">3'lü Çekmece</option>
+            <option value="kapak">Alt Dolap Kapaklı</option>
+          </optgroup>
+          <optgroup label="Diğer Mobilya">
+            <option value="komodin">Komodin (2 Çekmece)</option>
+            <option value="ayakkabilik">Ayakkabılık (Kapaklı/Raflı)</option>
+            <option value="makyaj">Makyaj Masası + Ayna</option>
+            <option value="tv">TV Alt Modül</option>
+            <option value="ust_dolap">Bağımsız Üst Dolap</option>
+          </optgroup>
+        </select>
+      </div>
+      <div>
+        <label>Üst/Ön Tip</label>
+        <select id="finishType">
+          <option value="duz">Düz Kapak</option>
+          <option value="cam">Cam Kapaklı</option>
+          <option value="acik">Açık Raf</option>
+          <option value="ayna">Aynalı</option>
+          <option value="yok">Yok</option>
+        </select>
+      </div>
+      <div>
+        <label>Genişlik (mm)</label>
+        <input type="number" id="modW" value="600" step="50" min="250" max="2400">
+      </div>
+      <div>
+        <label>Yükseklik (mm)</label>
+        <input type="number" id="modH" value="850" step="50" min="250" max="2400">
+      </div>
+      <div>
+        <label>Derinlik (mm)</label>
+        <input type="number" id="modD" value="600" step="50" min="200" max="800">
+      </div>
+      <div>
+        <label>Zemin Kotu (mm)</label>
+        <input type="number" id="modY" value="0" step="50" min="0" max="2000">
+      </div>
+      <div style="display:flex;align-items:flex-end;">
+        <button class="btn-primary" style="width:100%;" onclick="addMod()">+ Ekle</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label>Kapak Rengi</label>
+        <select id="doorColor" onchange="buildScene()">
+          <option value="#e2e8f0">Mat Beyaz</option>
+          <option value="#94a3b8">Açık Gri</option>
+          <option value="#334155">Antrasit</option>
+          <option value="#b45309">Meşe Ahşap</option>
+          <option value="#78350f">Ceviz</option>
+          <option value="#1e3a8a">Lacivert</option>
+          <option value="#14532d">Adaçayı Yeşili</option>
+        </select>
+      </div>
+      <div>
+        <label>Tezgah / Tabla</label>
+        <select id="counterColor" onchange="buildScene()">
+          <option value="#f8fafc">Beyaz Mermer</option>
+          <option value="#1e293b">Siyah Granit</option>
+          <option value="#92400e">Meşe / Ceviz</option>
+        </select>
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:6px;">
+        <button class="btn-sec" style="flex:1;" onclick="autoAlignX()">Yan Yana Diz</button>
+        <button class="btn-del" onclick="clearMods()">Temizle</button>
+      </div>
+    </div>
+
+    <div class="chips" id="modChips"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+const defaults = {
+  kiler: { w: 600, h: 2100, d: 600, y: 0, finish: 'duz' },
+  evye: { w: 800, h: 850, d: 600, y: 0, finish: 'cam' },
+  firin: { w: 600, h: 850, d: 600, y: 0, finish: 'yok' },
+  cekmece: { w: 600, h: 850, d: 600, y: 0, finish: 'cam' },
+  kapak: { w: 600, h: 850, d: 600, y: 0, finish: 'duz' },
+  komodin: { w: 500, h: 520, d: 420, y: 0, finish: 'yok' },
+  ayakkabilik: { w: 900, h: 1050, d: 350, y: 0, finish: 'ayna' },
+  makyaj: { w: 1000, h: 780, d: 450, y: 0, finish: 'ayna' },
+  tv: { w: 1600, h: 480, d: 400, y: 0, finish: 'acik' },
+  ust_dolap: { w: 800, h: 720, d: 350, y: 1480, finish: 'cam' }
+};
+
+const labels = {
+  kiler: 'Kiler', evye: 'Evye', firin: 'Fırın', cekmece: 'Çekmece', kapak: 'Alt Dolap',
+  komodin: 'Komodin', ayakkabilik: 'Ayakkabılık', makyaj: 'Makyaj Masası', tv: 'TV Ünitesi', ust_dolap: 'Üst Dolap'
+};
+
+let mods = JSON.parse(localStorage.getItem('ustavitrin3d_v2') || 'null') || [
+  { type: 'kiler', finish: 'duz', w: 600, h: 2100, d: 600, x: 0, y: 0 },
+  { type: 'cekmece', finish: 'cam', w: 600, h: 850, d: 600, x: 600, y: 0 },
+  { type: 'firin', finish: 'yok', w: 600, h: 850, d: 600, x: 1200, y: 0 },
+  { type: 'evye', finish: 'cam', w: 800, h: 850, d: 600, x: 1800, y: 0 },
+  { type: 'ust_dolap', finish: 'cam', w: 800, h: 720, d: 350, x: 1800, y: 1480 }
+];
+
+let scene, camera, renderer, controls, group;
+
+function syncDefaults() {
+  const d = defaults[document.getElementById('modType').value];
+  if (!d) return;
+  document.getElementById('modW').value = d.w;
+  document.getElementById('modH').value = d.h;
+  document.getElementById('modD').value = d.d;
+  document.getElementById('modY').value = d.y;
+  document.getElementById('finishType').value = d.finish;
+}
+
+function init3D() {
+  const container = document.getElementById('viewport');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color('#0f172a');
+
+  camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+  camera.position.set(2.8, 1.9, 4.4);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.target.set(0, 0.9, 0);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+  const dir = new THREE.DirectionalLight(0xffffff, 0.85);
+  dir.position.set(5, 8, 6);
+  scene.add(dir);
+
+  group = new THREE.Group();
+  scene.add(group);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+  });
+
+  buildScene();
+  animate();
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+function resetCam() {
+  camera.position.set(2.8, 1.9, 4.4);
+  controls.target.set(0, 0.9, 0);
+  controls.update();
+}
+
+function togglePanel() {
+  const p = document.getElementById('controlPanel');
+  const b = document.getElementById('panelBtn');
+  p.classList.toggle('hidden');
+  b.textContent = p.classList.contains('hidden') ? 'Düzenle' : 'Müşteri Modu';
+  setTimeout(() => {
+    const c = document.getElementById('viewport');
+    camera.aspect = c.clientWidth / c.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(c.clientWidth, c.clientHeight);
+  }, 50);
+}
+
+function addBox(w, h, d, mat, x, y, z) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, y, z);
+  const edges = new THREE.EdgesGeometry(geo);
+  mesh.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: '#1e293b', transparent: true, opacity: 0.35 })));
+  group.add(mesh);
+  return mesh;
+}
+
+function buildScene() {
+  while (group.children.length > 0) group.remove(group.children[0]);
+
+  const doorMat = new THREE.MeshStandardMaterial({ color: document.getElementById('doorColor').value, roughness: 0.45 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.65 });
+  const plinthMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 });
+  const counterMat = new THREE.MeshStandardMaterial({ color: document.getElementById('counterColor').value, roughness: 0.25 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.8, roughness: 0.25 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.35 });
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: '#bae6fd', transparent: true, opacity: 0.42, roughness: 0.1 });
+  const mirrorMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.95, roughness: 0.08 });
+
+  const maxX = mods.reduce((m, item) => Math.max(m, (item.x || 0) + item.w), 1200) / 1000;
+  document.getElementById('totalBadge').textContent = `Genişlik: ${Math.round(maxX * 1000)} mm`;
+
+  // Zemin ve duvar
+  addBox(Math.max(maxX + 2, 4), 0.05, 3, new THREE.MeshStandardMaterial({ color: '#334155' }), maxX / 2, -0.025, 0.3);
+  addBox(Math.max(maxX + 2, 4), 2.8, 0.06, new THREE.MeshStandardMaterial({ color: '#475569' }), maxX / 2, 1.4, -0.35);
+
+  mods.forEach(m => {
+    const w = m.w / 1000, h = m.h / 1000, d = m.d / 1000;
+    const cx = (m.x || 0) / 1000 + w / 2;
+    const baseY = (m.y || 0) / 1000;
+    const cz = -0.32 + d / 2;
+    const doorZ = cz + d / 2 - 0.01;
+
+    if (m.type === 'ust_dolap') {
+      addBox(w - 0.004, h, d - 0.02, bodyMat, cx, baseY + h / 2, cz - 0.01);
+      if (m.finish === 'acik') {
+        addBox(w - 0.04, 0.02, d - 0.06, bodyMat, cx, baseY + h * 0.5, cz);
+      } else {
+        const mat = m.finish === 'cam' ? glassMat : m.finish === 'ayna' ? mirrorMat : doorMat;
+        addBox(w / 2 - 0.006, h - 0.01, 0.02, mat, cx - w / 4, baseY + h / 2, doorZ);
+        addBox(w / 2 - 0.006, h - 0.01, 0.02, mat, cx + w / 4, baseY + h / 2, doorZ);
+      }
+      return;
+    }
+
+    const plinthH = m.type === 'komodin' ? 0.08 : 0.1;
+    const bodyH = Math.max(h - plinthH, 0.2);
+    addBox(w - 0.004, plinthH, d - 0.04, plinthMat, cx, baseY + plinthH / 2, cz - 0.01);
+    addBox(w - 0.004, bodyH, d - 0.02, bodyMat, cx, baseY + plinthH + bodyH / 2, cz - 0.01);
+
+    if (['evye', 'firin', 'cekmece', 'kapak', 'komodin', 'makyaj', 'tv'].includes(m.type)) {
+      addBox(w, 0.035, d + 0.02, counterMat, cx, baseY + h + 0.0175, cz + 0.01);
+    }
+
+    if (m.type === 'cekmece' || m.type === 'komodin') {
+      const count = m.type === 'komodin' ? 2 : 3;
+      const dh = bodyH / count;
+      for (let k = 0; k < count; k++) {
+        addBox(w - 0.008, dh - 0.01, 0.02, doorMat, cx, baseY + plinthH + dh * k + dh / 2, doorZ);
+      }
+    } else if (m.type === 'firin') {
+      addBox(w * 0.8, 0.015, d * 0.7, darkMat, cx, baseY + h + 0.042, cz);
+      addBox(w - 0.02, Math.min(0.56, bodyH * 0.75), 0.025, darkMat, cx, baseY + h - 0.3, doorZ);
+      addBox(w - 0.02, 0.07, 0.45, metalMat, cx, baseY + h + 0.62, -0.32 + 0.225);
+      addBox(w * 0.35, 0.62, 0.28, metalMat, cx, baseY + h + 0.96, -0.32 + 0.14);
+    } else if (m.type === 'evye') {
+      addBox(w * 0.72, 0.012, d * 0.66, metalMat, cx, baseY + h + 0.04, cz);
+      addBox(0.025, 0.24, 0.025, metalMat, cx, baseY + h + 0.16, -0.32 + 0.12);
+      addBox(w / 2 - 0.006, bodyH - 0.01, 0.02, doorMat, cx - w / 4, baseY + plinthH + bodyH / 2, doorZ);
+      addBox(w / 2 - 0.006, bodyH - 0.01, 0.02, doorMat, cx + w / 4, baseY + plinthH + bodyH / 2, doorZ);
+    } else if (m.type === 'makyaj') {
+      addBox(w - 0.008, bodyH * 0.35, 0.02, doorMat, cx, baseY + plinthH + bodyH * 0.82, doorZ);
+      if (m.finish === 'ayna') {
+        addBox(w * 0.75, 0.75, 0.025, mirrorMat, cx, baseY + h + 0.48, -0.30);
+      }
+    } else if (m.type === 'tv') {
+      addBox(w * 0.7, 0.55, 0.03, darkMat, cx, baseY + h + 0.42, -0.30);
+      addBox(w - 0.008, bodyH - 0.01, 0.02, m.finish === 'acik' ? glassMat : doorMat, cx, baseY + plinthH + bodyH / 2, doorZ);
+    } else {
+      const mat = m.finish === 'ayna' ? mirrorMat : m.finish === 'cam' ? glassMat : doorMat;
+      addBox(w / 2 - 0.006, bodyH - 0.01, 0.02, mat, cx - w / 4, baseY + plinthH + bodyH / 2, doorZ);
+      addBox(w / 2 - 0.006, bodyH - 0.01, 0.02, mat, cx + w / 4, baseY + plinthH + bodyH / 2, doorZ);
+    }
+
+    // Mutfak alt modüllerinde isteğe bağlı üst dolap
+    if (['evye', 'cekmece', 'kapak'].includes(m.type) && ['cam', 'duz'].includes(m.finish)) {
+      const uh = 0.72, ud = 0.35, uy = Math.max(h + 0.62, 1.48);
+      addBox(w - 0.004, uh, ud - 0.02, bodyMat, cx, uy + uh / 2, -0.32 + ud / 2 - 0.01);
+      const uMat = m.finish === 'cam' ? glassMat : doorMat;
+      addBox(w / 2 - 0.006, uh - 0.01, 0.02, uMat, cx - w / 4, uy + uh / 2, -0.32 + ud - 0.01);
+      addBox(w / 2 - 0.006, uh - 0.01, 0.02, uMat, cx + w / 4, uy + uh / 2, -0.32 + ud - 0.01);
+    }
+  });
+
+  renderChips();
+}
+
+function renderChips() {
+  const c = document.getElementById('modChips');
+  c.innerHTML = mods.map((m, i) => `
+    <div class="chip">
+      <span>${labels[m.type]} ${m.w}×${m.h}×${m.d} (Y:${m.y || 0})</span>
+      <button class="btn-del" onclick="removeMod(${i})">Sil</button>
+    </div>
+  `).join('');
+}
+
+function save() { localStorage.setItem('ustavitrin3d_v2', JSON.stringify(mods)); }
+
+function addMod() {
+  const type = document.getElementById('modType').value;
+  const w = +document.getElementById('modW').value || 600;
+  const h = +document.getElementById('modH').value || 850;
+  const d = +document.getElementById('modD').value || 600;
+  const y = +document.getElementById('modY').value || 0;
+  const finish = document.getElementById('finishType').value;
+  const lastX = type === 'ust_dolap' ? 0 : mods.filter(m => m.type !== 'ust_dolap').reduce((s, m) => Math.max(s, (m.x || 0) + m.w), 0);
+  mods.push({ type, finish, w, h, d, x: lastX, y });
+  save(); buildScene();
+}
+
+function autoAlignX() {
+  let x = 0;
+  mods.forEach(m => {
+    if (m.type !== 'ust_dolap') { m.x = x; x += m.w; }
+  });
+  save(); buildScene();
+}
+
+function removeMod(i) { mods.splice(i, 1); save(); buildScene(); }
+function clearMods() { mods = []; save(); buildScene(); }
+
+function loadPreset(name) {
+  if (name === 'komodin') {
+    mods = [
+      { type: 'komodin', finish: 'yok', w: 500, h: 520, d: 420, x: 0, y: 0 },
+      { type: 'komodin', finish: 'yok', w: 500, h: 520, d: 420, x: 900, y: 0 }
+    ];
+  } else if (name === 'ayakkabilik') {
+    mods = [
+      { type: 'ayakkabilik', finish: 'ayna', w: 900, h: 1050, d: 350, x: 0, y: 0 },
+      { type: 'ust_dolap', finish: 'acik', w: 900, h: 350, d: 320, x: 0, y: 1550 }
+    ];
+  } else if (name === 'makyaj') {
+    mods = [
+      { type: 'makyaj', finish: 'ayna', w: 1000, h: 780, d: 450, x: 0, y: 0 }
+    ];
+  } else if (name === 'tv') {
+    mods = [
+      { type: 'tv', finish: 'acik', w: 1800, h: 480, d: 400, x: 0, y: 0 },
+      { type: 'ust_dolap', finish: 'cam', w: 500, h: 900, d: 320, x: 1900, y: 480 }
+    ];
+  } else {
+    mods = [
+      { type: 'kiler', finish: 'duz', w: 600, h: 2100, d: 600, x: 0, y: 0 },
+      { type: 'cekmece', finish: 'cam', w: 600, h: 850, d: 600, x: 600, y: 0 },
+      { type: 'firin', finish: 'yok', w: 600, h: 850, d: 600, x: 1200, y: 0 },
+      { type: 'evye', finish: 'cam', w: 800, h: 850, d: 600, x: 1800, y: 0 }
+    ];
+  }
+  save(); buildScene(); resetCam();
+}
+
+init3D();
+</script>
+</body>
+</html>
